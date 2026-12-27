@@ -1,10 +1,10 @@
 [general]
 name=ForestGeo Ground Filter
 qgisMinimumVersion=3.32
-qgisMaximumVersion=3.44
+qgisMaximumVersion=3.99
 description=LAS/LAZ点群からグラウンドを抽出し、DEM・MPI赤色立体地図を作成
 about=航空レーザ、UAVレーザなどの点群(LAS/LAZ)を、QGISで扱える形に変換し、3D・断面で確認しながらグラウンド抽出のパラメータを調整します。決めたパラメータで全域を分類し、TIN内挿によるDEMを作成、DEMからMPI赤色立体地図を作成します。また、点群の色付けにも対応しています。QGISの標準機能だけで動作するため、追加のプラグインインストールなどは不要です。
-version=0.8.1
+version=0.8.2
 author=Forestgeo.info, Naoki Muroki
 email=naoki.muroki.84@forestgeo.info
 homepage=https://forestgeo.info/
