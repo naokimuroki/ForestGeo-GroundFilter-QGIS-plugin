@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """グラウンド抽出。全域でも一部の範囲でも同じ計算を行う。
 
-1. 格子ごとの最低点から大まかな地形を推定する
+1. メッシュごとの最低点から大まかな地形を推定する
 2. その傾斜を差し引き、突き出た部分(樹木・建物)を外す
 3. 残った面を平均面に補正する
 4. 面から一定の高さ以内の点をグラウンドとする
@@ -80,6 +80,17 @@ def ground_cells(g, cell, slope, max_object):
     return np.where(obj, np.nan, g)
 
 
+def rough_trend(g, cell, slope, max_object):
+    """差し引くための大まかな地形。低く広い建物を地形に取り込まないよう、全体の傾斜を先に引いてから推定する。"""
+    f = fill(g)
+    size = 2 * int(np.ceil(max_object / cell / 2)) + 1
+    base = ndi.maximum_filter(ndi.minimum_filter(f, size), size)
+    base = ndi.gaussian_filter(base, .5 * max_object / cell)
+    steep = np.hypot(*np.gradient(base, cell)) if min(g.shape) > 1 else base * 0
+    # 急な所ほど尾根や谷も大きいので、認める段差を広げる
+    return base + fill(ground_cells(g - base, cell, np.clip(slope + steep, 0, 1), max_object))
+
+
 def _update_min(grid, idx, v):
     o = np.argsort(-v, kind="stable")
     t = np.full(grid.size, np.inf)
@@ -149,7 +160,7 @@ def classify(points, origin, cell, slope, tol, max_object, progress=nop):
         return g.reshape(shape)
 
     g = drop_low_noise(min_grid(None, "1/4 大まかな地形を推定"), cell)
-    trend = fill(ground_cells(g, cell, 1.0, max_object))
+    trend = rough_trend(g, cell, slope, max_object)
     trend = ndi.gaussian_filter(trend, 3 / cell)
     g = drop_low_noise(min_grid(trend, "2/4 樹木・建物を分離"), cell)
     dtm = fill(ground_cells(g, cell, slope, max_object))
@@ -218,7 +229,7 @@ def classify_all(cloud, cell, slope, tol, max_object, progress=nop, limit=MAX_CE
         return classify(CloudChunks(cloud), o, *p, progress=progress)
     # 区画の境目は、穴埋めで使う粗い格子(2のべき乗)にそろえる
     unit = 64
-    m = int(np.ceil(max(100, 3 * max_object) / cell / unit)) * unit
+    m = int(np.ceil(max(100, 4 * max_object) / cell / unit)) * unit
     side = max(unit, int((np.sqrt(limit) - 2 * m) // unit) * unit)
     blocks = [(r, c) for r in range(0, h, side) for c in range(0, w, side)]
     out = np.zeros(cloud.n, bool)
